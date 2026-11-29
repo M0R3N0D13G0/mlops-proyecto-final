@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inference-api-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  inference-api.json: |
+    {
+      "title": "API de inferencia - MLOps",
+      "uid": "mlops-inference-api",
+      "schemaVersion": 39,
+      "refresh": "5s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "type": "timeseries", "title": "Peticiones por segundo",
+          "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "reqps" } },
+          "targets": [
+            { "refId": "A", "expr": "sum by (status) (rate(predict_requests_total[1m]))", "legendFormat": "{{status}}" }
+          ]
+        },
+        {
+          "type": "timeseries", "title": "Latencia de inferencia (p50 / p95 / p99)",
+          "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "s" } },
+          "targets": [
+            { "refId": "A", "expr": "histogram_quantile(0.50, sum by (le) (rate(predict_latency_seconds_bucket[1m])))", "legendFormat": "p50" },
+            { "refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(predict_latency_seconds_bucket[1m])))", "legendFormat": "p95" },
+            { "refId": "C", "expr": "histogram_quantile(0.99, sum by (le) (rate(predict_latency_seconds_bucket[1m])))", "legendFormat": "p99" }
+          ]
+        },
+        {
+          "type": "timeseries", "title": "Tasa de errores",
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percentunit" } },
+          "targets": [
+            { "refId": "A", "expr": "sum(rate(predict_requests_total{status!=\"success\"}[1m])) / clamp_min(sum(rate(predict_requests_total[1m])), 1e-9)", "legendFormat": "errores" }
+          ]
+        },
+        {
+          "type": "stat", "title": "Versión del modelo cargado",
+          "gridPos": { "x": 12, "y": 8, "w": 6, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [ { "refId": "A", "expr": "max(model_version_loaded)", "legendFormat": "versión" } ]
+        },
+        {
+          "type": "stat", "title": "Recargas del modelo",
+          "gridPos": { "x": 18, "y": 8, "w": 6, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [ { "refId": "A", "expr": "sum by (result) (model_reloads_total)", "legendFormat": "{{result}}" } ]
+        },
+        {
+          "type": "timeseries", "title": "CPU del contenedor de la API (cores)",
+          "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "refId": "A", "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"mlops\",pod=~\"inference-api.*\",container=\"api\"}[1m]))", "legendFormat": "uso" },
+            { "refId": "B", "expr": "max(kube_pod_container_resource_limits{namespace=\"mlops\",pod=~\"inference-api.*\",container=\"api\",resource=\"cpu\"})", "legendFormat": "límite" }
+          ]
+        },
+        {
+          "type": "timeseries", "title": "Memoria del contenedor de la API",
+          "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [
+            { "refId": "A", "expr": "sum(container_memory_working_set_bytes{namespace=\"mlops\",pod=~\"inference-api.*\",container=\"api\"})", "legendFormat": "uso" },
+            { "refId": "B", "expr": "max(kube_pod_container_resource_limits{namespace=\"mlops\",pod=~\"inference-api.*\",container=\"api\",resource=\"memory\"})", "legendFormat": "límite" }
+          ]
+        }
+      ]
+    }
