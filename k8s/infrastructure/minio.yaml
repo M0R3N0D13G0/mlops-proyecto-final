@@ -13,6 +13,7 @@ spec:
     metadata:
       labels:
         app: minio
+        version: "v1"
     spec:
       securityContext:
         fsGroup: 1001
