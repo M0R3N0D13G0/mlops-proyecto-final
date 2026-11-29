@@ -1,0 +1,83 @@
+airflowVersion: "2.10.5"
+defaultAirflowTag: "2.10.5"
+images:
+  airflow:
+    repository: d13go89/mlops-pf-airflow
+    tag: latest
+    pullPolicy: Always
+
+executor: LocalExecutor
+
+postgresql:
+  enabled: false
+redis:
+  enabled: false
+statsd:
+  enabled: false
+pgbouncer:
+  enabled: false
+triggerer:
+  enabled: false
+
+data:
+  metadataSecretName: airflow-metadata
+webserverSecretKeySecretName: airflow-webserver-secret
+fernetKeySecretName: airflow-fernet
+
+createUserJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+migrateDatabaseJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 1Gi }
+
+webserver:
+  defaultUser:
+    enabled: true
+    username: admin
+    password: admin
+  service:
+    type: NodePort
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { cpu: "1", memory: 2Gi }
+
+scheduler:
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { cpu: "2", memory: 3Gi }
+  logGroomerSidecar:
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { cpu: 100m, memory: 128Mi }
+
+dags:
+  gitSync:
+    enabled: true
+    repo: https://github.com/M0R3N0D13G0/mlops-proyecto-final.git
+    branch: main
+    subPath: airflow/dags
+    period: 60s
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 256Mi }
+
+env:
+  - name: MLFLOW_TRACKING_URI
+    value: http://mlflow:5000
+  - name: MLFLOW_S3_ENDPOINT_URL
+    value: http://minio:9000
+  - name: DATA_API_URL
+    value: http://data-api:80
+  - name: GROUP_NUMBER
+    value: "1"
+
+extraEnvFrom: |
+  - secretRef:
+      name: mlops-secrets
