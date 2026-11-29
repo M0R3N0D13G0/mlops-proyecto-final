@@ -1,0 +1,4 @@
+streamlit==1.40.2
+requests
+pandas==2.1.4
+psycopg2-binary
