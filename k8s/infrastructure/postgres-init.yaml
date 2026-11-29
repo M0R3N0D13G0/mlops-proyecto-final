@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-sql
+  namespace: mlops
+data:
+  init.sql: |
+    CREATE DATABASE raw_data;
+    CREATE DATABASE clean_data;
+
+    \c raw_data;
+
+    CREATE TABLE IF NOT EXISTS raw_batches (
+        id SERIAL PRIMARY KEY,
+        group_id INT NOT NULL,
+        batch_id VARCHAR(128) NOT NULL,
+        payload_hash VARCHAR(64) NOT NULL UNIQUE,
+        status VARCHAR(32) NOT NULL DEFAULT 'INGESTED',
+        record_count INT NOT NULL DEFAULT 0,
+        schema_snapshot JSONB,
+        raw_payload JSONB NOT NULL,
+        ingested_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS inference_logs (
+        id SERIAL PRIMARY KEY,
+        requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        input_payload JSONB NOT NULL,
+        predicted_price DOUBLE PRECISION,
+        model_version VARCHAR(64),
+        model_alias VARCHAR(64) DEFAULT 'production',
+        latency_ms DOUBLE PRECISION,
+        status VARCHAR(32) NOT NULL,
+        error_message TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS dag_audit_log (
+        id SERIAL PRIMARY KEY,
+        executed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        batch_id VARCHAR(128) NOT NULL,
+        group_id INT NOT NULL,
+        new_records INT NOT NULL DEFAULT 0,
+        total_clean_records INT NOT NULL DEFAULT 0,
+        drift_detected BOOLEAN NOT NULL DEFAULT FALSE,
+        new_categories_count INT NOT NULL DEFAULT 0,
+        trained BOOLEAN NOT NULL DEFAULT FALSE,
+        train_reason TEXT NOT NULL,
+        promoted BOOLEAN NOT NULL DEFAULT FALSE,
+        promotion_reason TEXT NOT NULL,
+        candidate_mae DOUBLE PRECISION,
+        production_mae DOUBLE PRECISION,
+        candidate_rmse DOUBLE PRECISION,
+        production_rmse DOUBLE PRECISION,
+        mlflow_run_id VARCHAR(128),
+        model_version VARCHAR(64)
+    );
+
+    \c clean_data;
+
+    CREATE TABLE IF NOT EXISTS clean_properties (
+        id SERIAL PRIMARY KEY,
+        batch_id VARCHAR(128) NOT NULL,
+        brokered_by VARCHAR(128),
+        status VARCHAR(64),
+        bed DOUBLE PRECISION,
+        bath DOUBLE PRECISION,
+        acre_lot DOUBLE PRECISION,
+        street VARCHAR(256),
+        city VARCHAR(128),
+        state VARCHAR(64),
+        zip_code VARCHAR(32),
+        house_size DOUBLE PRECISION,
+        prev_sold_date VARCHAR(64),
+        price DOUBLE PRECISION NOT NULL,
+        processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
