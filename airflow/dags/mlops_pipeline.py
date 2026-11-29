@@ -335,17 +335,17 @@ def mlops_pipeline():
         return run.info.run_id
 
     @task
-    def evaluate_candidate_model(run_id):
+    def evaluate_candidate_model(cand_run_id):
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         import mlflow
         import mlflow.sklearn
         _, _, X_test, y_test = _load_split()
-        model = mlflow.sklearn.load_model(f"runs:/{run_id}/model")
+        model = mlflow.sklearn.load_model(f"runs:/{cand_run_id}/model")
         pred = np.clip(model.predict(X_test), 1, None)
         m = _metrics(y_test, pred)
-        with mlflow.start_run(run_id=run_id):
+        with mlflow.start_run(run_id=cand_run_id):
             mlflow.log_metrics({f"test_{k}": v for k, v in m.items()})
             fig, ax = plt.subplots(1, 2, figsize=(11, 4))
             ax[0].scatter(y_test, pred, s=2, alpha=0.3)
@@ -359,12 +359,12 @@ def mlops_pipeline():
         return m
 
     @task
-    def register_candidate_in_mlflow(run_id, test_metrics, **context):
+    def register_candidate_in_mlflow(cand_run_id, test_metrics, **context):
         import mlflow
         from mlflow import MlflowClient
         ti = context["ti"]
         decision = ti.xcom_pull(task_ids="decide_training", key="decision")
-        mv = mlflow.register_model(f"runs:/{run_id}/model", MODEL_NAME)
+        mv = mlflow.register_model(f"runs:/{cand_run_id}/model", MODEL_NAME)
         client = MlflowClient()
         client.set_model_version_tag(MODEL_NAME, mv.version, "batch_id", ti.xcom_pull(task_ids="store_raw_batch"))
         client.set_model_version_tag(MODEL_NAME, mv.version, "train_reason", decision["reason"])
